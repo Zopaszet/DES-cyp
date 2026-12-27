@@ -393,7 +393,12 @@ Pembahasan: 184 bit = 56 (K efektif) + 64 (K1) + 64 (K2). Angka ~120 bit adalah 
 
 ## 6. Demo Web "DES Lab"
 
-Demo web adalah aplikasi **Streamlit** (`streamlit_app.py`) yang menyajikan lima variasi desain bergaya design system Raycast (`ui/raycast.css`, `ui/variations.css`, `ui/streamlit.css`). Halaman dirakit oleh paket `ui/` (`theme.py`, `data.py`, `crypto.py`, `dashboard.py`, `landing.py`, `tool.py`); enkripsi/dekripsi memanggil `des_mod` langsung di proses Python.
+Demo web adalah aplikasi **Streamlit** (`streamlit_app.py`) berupa **satu halaman tool** bergaya
+design system Raycast (`ui/raycast.css`, `ui/streamlit.css`, ditambah CSS tool di `ui/theme.py`).
+Halaman dirakit oleh paket `ui/` (`theme.py`, `crypto.py`, `tool.py`); enkripsi/dekripsi memanggil
+`des_mod` langsung di proses Python. Lima variasi desain lama (V1–V5), landing page, dashboard
+eksperimen, dan route `/v1`–`/v5` / `/v1-tool`–`/v5-tool` sudah dihapus dari aplikasi; konsep dan
+perbandingan algoritmanya diarsipkan di `VERSI-DESAIN.md`.
 
 ### 6.1 Cara menjalankan
 
@@ -404,27 +409,18 @@ streamlit run streamlit_app.py
 
 Buka `http://localhost:8501`. Port lain dapat dipakai lewat opsi `--server.port`, misalnya `streamlit run streamlit_app.py --server.port 8502`. Jika environment `des-mods` belum ada, buat dari definisi dengan `conda env create -f environment.yml` lalu `conda activate des-mods` (alternatif pip: `pip install -r requirements.txt`).
 
-### 6.2 Desain baru bergaya Raycast dan lima variasi
+### 6.2 Desain bergaya Raycast dan halaman tool tunggal
 
-Desain mengikuti referensi design system Raycast: background `#07080a`, surface `#434345`, primary `#56c2ff` (on-primary `#ffffff`; pada implementasi, teks di atas isian brand memakai `#07080a` agar kontras terjaga), font Inter untuk display/heading, SF Pro Text (font sistem, fallback Inter) untuk body, dan Geist Mono untuk hex/angka. Font Inter dan Geist Mono disematkan sebagai data URI base64 oleh `ui/theme.py` dari `assets/fonts/` sehingga tidak ada request eksternal. Tema gelap Streamlit diatur di `.streamlit/config.toml`. Semua variasi memakai merek "DES Lab"; switcher V1–V5 di topbar tersedia di semua halaman.
+Desain mengikuti referensi design system Raycast: background `#07080a`, surface `#434345`, primary `#56c2ff` (on-primary `#ffffff`; pada implementasi, teks di atas isian brand memakai `#07080a` agar kontras terjaga), font Inter untuk display/heading, SF Pro Text (font sistem, fallback Inter) untuk body, dan Geist Mono untuk hex/angka. Font Inter dan Geist Mono disematkan sebagai data URI base64 oleh `ui/theme.py` dari `assets/fonts/` sehingga tidak ada request eksternal. Tema gelap Streamlit diatur di `.streamlit/config.toml`. Aplikasi memakai merek "DES Lab" dan tidak lagi memiliki `st.navigation`, route tambahan, landing page, dashboard, maupun switcher V1–V5: `streamlit_app.py` langsung memanggil `set_page_config`, `theme.inject_css()`, lalu `tool.render_tool()` sehingga root `/` adalah halaman tool itu sendiri.
 
-Terdapat **lima variasi** dengan route landing dan route tool masing-masing:
+Halaman tool (`ui/tool.py`) memuat:
 
-| Variasi | Route landing | Route tool | Penekanan |
-|---|---|---|---|
-| V1 Launcher | `/v1` | `/v1-tool` | Hero berpusat dengan jendela launcher berisi vektor uji statis, grid bento hasil, dashboard |
-| V2 Split Workbench | `/v2` | `/v2-tool` | Hero dua kolom + panel konsol, dashboard panel padat |
-| V3 Data-first | `/v3` | `/v3-tool` | Dashboard eksperimen memimpin (regresi, komplementasi, SAC, sensitivitas, timing), tautan tool menonjol |
-| V4 Editorial | `/v4` | `/v4-tool` | Tipografi besar, narasi mengapa DES dimodifikasi, tool sebagai tautan/bagian, dashboard naratif |
-| V5 Spotlight | `/v5` | `/v5-tool` | Minimal satu kolom, kartu spotlight dengan baris tool dan pintasan, dashboard kolom sempit |
+- Masthead minimal "DES Lab" tanpa tautan navigasi, judul **Enkripsi dan dekripsi DES**, dan lead "Pilih varian, isi plaintext dan kunci, lalu baca hasilnya."
+- Tata letak dua kolom `[5, 8]`: kontrol di kiri (menempel/sticky di desktop) dan output di kanan.
+- Pemilih varian **DES-16 / DES-20 / DES-X20** berupa tombol tersegmentasi (`st.segmented_control`, satu pilihan wajib). Teks deskripsi singkat varian tampil di bawah pemilih. Mengganti varian mengembalikan kunci ke nilai awal varian (`kunci-16` untuk DES-16/DES-20, `des-x20-demo` untuk DES-X20).
+- Input plaintext (nilai awal `COMPUTER`), **Kunci (8 byte)** teks bebas tepat 8 byte UTF-8 (nilai awal `kunci-16`) atau *Master key* (DES-X20, nilai awal `des-x20-demo`), input ciphertext, tombol **Enkripsi** dan **Dekripsi**, serta area hasil berisi ciphertext + biner (atau plaintext + hex), kunci turunan `K, K1, K2`, pre-whitening untuk DES-X20, pesan kesalahan inline, dan tabel proses per putaran (`L`/`R` hex, blok pertama) dalam expander. Di bawah kolom kunci ada umpan balik live yang diperbarui saat mengetik: penghitung byte, label status, dan pesan validasi (rincian di bagian 6.3).
 
-Aturan route dan pemisahan halaman:
-
-- `/` menyajikan landing **V1 Launcher** (default; sama dengan `/v1`), didaftarkan lewat `st.navigation` + `st.Page` di `streamlit_app.py`.
-- Landing (`/v1`–`/v5`) **tidak memuat formulir input**. Isinya adalah vektor uji DES klasik yang statis (`COMPUTER`, kunci `133457799BBCDFF1`, ciphertext `56F1D5C852AF813F`, dibaca dari `results/experiments.json`), tautan ke halaman tool, dan dashboard hasil eksperimen.
-- Formulir input ada di halaman tool terpisah (`/v1-tool`–`/v5-tool`): pilihan varian **DES-16 / DES-20 / DES-X20**, input plaintext (nilai awal `COMPUTER`), **Kunci (8 byte)** teks bebas tepat 8 byte UTF-8 (nilai awal `kunci-16`) atau *Master key* (DES-X20, nilai awal `des-x20-demo`), input ciphertext, tombol **Enkripsi** dan **Dekripsi**, serta area hasil berisi ciphertext + biner (atau plaintext + hex), kunci turunan `K, K1, K2`, pre-whitening untuk DES-X20, dan tabel proses per putaran (`L`/`R` hex, blok pertama) dalam expander. Di bawah kolom kunci ada umpan balik live yang diperbarui saat mengetik: penghitung byte, label status, dan pesan validasi (rincian di bagian 6.3).
-
-Dashboard pada semua variasi memuat uji regresi DES-16 dan sifat komplementasi, grafik SAC SVG + tabel per putaran, sensitivitas kunci, waktu komputasi, kunci lemah, ruang kunci, serta metode dan batasan. Semua angka dashboard dibaca dari `results/experiments.json` lewat `ui/data.py` (berkas divalidasi kunci wajibnya); tidak ada angka cadangan/karangan di kode UI. Grafik SAC dirender sebagai SVG di `ui/dashboard.py`. Bila `results/experiments.json` tidak ada, rusak, atau tidak lengkap, dashboard menampilkan pesan kesalahan yang menyarankan menjalankan `python scripts/run_experiments.py`.
+Data eksperimen tidak lagi dibaca atau ditampilkan oleh UI (tidak ada `ui/data.py` maupun `ui/dashboard.py`); `results/experiments.json` tetap dibangkitkan oleh `scripts/run_experiments.py` dan menjadi sumber angka laporan ini. Lima variasi desain lama (V1–V5) dengan landing page, dashboard, switcher, dan route `/v1`–`/v5` / `/v1-tool`–`/v5-tool` sudah dihapus dari aplikasi; konsep dan perbandingan algoritma DES-16/DES-20/DES-X20 diarsipkan di `VERSI-DESAIN.md`.
 
 ### 6.3 Aturan input halaman tool
 
@@ -432,7 +428,7 @@ Enkripsi/dekripsi halaman tool dijalankan oleh `ui/crypto.py` yang memanggil `de
 
 | Aspek | Aturan |
 |---|---|
-| Varian di UI | `des16`, `des20`, `desx20` |
+| Varian di UI | Tombol tersegmentasi (segmented control) **DES-16 / DES-20 / DES-X20** → kode `des16`, `des20`, `desx20`; nilai awal `des16`, mengganti varian mereset kunci ke default varian |
 | Kunci DES-16 / DES-20 | Label **Kunci (8 byte)**: teks bebas tepat 8 byte UTF-8 (karakter apa saja, termasuk simbol; nilai awal `kunci-16`); bit parity diabaikan |
 | Kunci DES-X20 | *Master key* teks bebas (nilai awal `des-x20-demo`) yang diturunkan menjadi `K, K1, K2` lewat SHA-256 |
 | Plaintext | Teks UTF-8; padding PKCS#7 hanya bila panjang byte bukan kelipatan 8; bila sudah kelipatan 8 tidak ditambah padding |
@@ -467,7 +463,7 @@ Umpan balik live di bawah kolom kunci memakai label `Kosong`, `Kurang`, `Lebih`,
 
 ## 8. Kesimpulan
 
-1. Implementasi DES klasik 16 putaran **benar** menurut vektor slide: `COMPUTER` dengan kunci `133457799BBCDFF1` menghasilkan `56F1D5C852AF813F`, state setelah IP `L0 = FFB87657`, `R0 = 00000683`, dan seluruh test lulus, mencakup tabel, key schedule, round-trip, varian, metrik, serta antarmuka Streamlit.
+1. Implementasi DES klasik 16 putaran **benar** menurut vektor slide: `COMPUTER` dengan kunci `133457799BBCDFF1` menghasilkan `56F1D5C852AF813F`, state setelah IP `L0 = FFB87657`, `R0 = 00000683`, dan seluruh test lulus (84 test), mencakup tabel, key schedule, round-trip, varian, metrik, serta antarmuka Streamlit.
 2. Varian **DES-X20+** berhasil memenuhi target desain yang ditetapkan:
    - 20 putaran dengan offset kumulatif unik `3, 5, 7, 9` sehingga tidak ada subkunci berulang;
    - round constants 48-bit memutus sifat komplementasi (**200/200 → 0/200**);
@@ -491,22 +487,20 @@ Umpan balik live di bawah kolom kunci memakai label `Kosong`, `Kurang`, `Lebih`,
 | `des_mod/metrics.py` | `regression`, `roundtrip`, `key_space`, `complementation`, `weak_key_check`, `sac_vs_rounds`, `key_sensitivity`, `timing`, `hamming_distance`, `flip_bit`, `random_valid_key` |
 | `scripts/run_experiments.py` | Membangkitkan dan memvalidasi `results/experiments.json` (seed `20261227`) |
 | `results/experiments.json` | Data hasil eksperimen (sumber seluruh angka laporan) |
-| `streamlit_app.py` | Entry Streamlit: `st.set_page_config`, injeksi CSS tema, dan `st.navigation` 11 halaman (`/`, `/v1`–`/v5`, `/v1-tool`–`/v5-tool`) |
-| `ui/theme.py` | Bundel CSS (font Inter + Geist Mono sebagai data URI base64), topbar + switcher V1–V5, footer |
-| `ui/data.py` | Loader/validator `results/experiments.json` (kunci wajib) dan formatter angka gaya Indonesia |
+| `streamlit_app.py` | Entry Streamlit: `st.set_page_config`, injeksi CSS tema, dan `tool.render_tool()` — satu halaman tool di root `/` tanpa `st.navigation` atau route tambahan |
+| `ui/theme.py` | Bundel CSS (font Inter + Geist Mono sebagai data URI base64, `raycast.css`, `streamlit.css`, CSS tool dan umpan balik kunci), masthead minimal, `inject_css` |
 | `ui/crypto.py` | Enkripsi/dekripsi yang memanggil `des_mod` langsung, aturan padding PKCS#7, pesan penolakan weak key, umpan balik live kunci (`key_feedback`) |
-| `ui/dashboard.py` | Panel dashboard eksperimen, grafik SAC SVG, dan tabel |
-| `ui/landing.py` | Lima landing page bergaya Raycast (V1 Launcher, V2 Split Workbench, V3 Data-first, V4 Editorial, V5 Spotlight) tanpa form input |
-| `ui/tool.py` | Widget halaman tool enkripsi/dekripsi (termasuk field kunci live `@st.fragment`), hasil, dan trace per putaran |
-| `ui/raycast.css`, `ui/variations.css`, `ui/streamlit.css` | Design system Raycast, penyesuaian per variasi, dan override DOM/widget Streamlit |
+| `ui/tool.py` | Satu halaman tool: pemilih varian tombol tersegmentasi, input plaintext/kunci/ciphertext, field kunci live `@st.fragment`, tombol Enkripsi/Dekripsi, hasil, dan trace per putaran |
+| `ui/raycast.css`, `ui/streamlit.css` | Design system Raycast dan override DOM/widget Streamlit |
 | `.streamlit/config.toml` | Tema gelap Raycast untuk Streamlit |
+| `VERSI-DESAIN.md` | Arsip lima variasi desain V1–V5 (landing/dashboard/route lama) dan perbandingan algoritma DES-16/DES-20/DES-X20; tidak dipakai UI |
 | `assets/favicon.svg`, `assets/fonts/` | Favicon dan font `inter-latin.woff2`, `geist-mono-latin.woff2` |
 | `tests/test_tables.py` | Bentuk tabel, S-box, jadwal shift, pasangan `IP`/`IP_INV` |
 | `tests/test_des.py` | Regresi slide, state `L0/R0`, vektor standar, round-trip 16/20/24, keunikan offset, tidak ada round key duplikat, input invalid |
 | `tests/test_variant.py` | Daftar weak/semi-weak, sifat involusi/pasangan, derivasi master, formula whitening & mixing, round constants, komplementasi terputus, penolakan kunci, PKCS#7 |
 | `tests/test_metrics.py` | Metrik Hamming/flip bit, regresi, round-trip, komplementasi, weak key, SAC, sensitivitas, ruang kunci, timing |
-| `tests/test_ui_crypto.py` | Test logika `ui.crypto` dan `ui.data`: vektor regresi DES-16, padding PKCS#7, round-trip DES-16/20/X20, derivasi kunci & pre-whitening DES-X20, trace, penolakan weak/semi-weak key, `key_feedback` (validasi live), input tidak valid, dekripsi teks 8-byte non-padded, validasi `results/experiments.json` |
-| `tests/test_ui.py` | Test antarmuka Streamlit via `streamlit.testing.v1.AppTest`: landing tanpa form input/widget, halaman tool memiliki widget (3 input teks, radio varian, tombol Enkripsi/Dekripsi), umpan balik live kunci, round-trip DES-16 dan DES-X20 (master key `des-x20-demo`), serta pesan penolakan weak key |
+| `tests/test_ui_crypto.py` | Test logika `ui.crypto`: vektor regresi DES-16, padding PKCS#7, round-trip DES-16/20/X20, derivasi kunci & pre-whitening DES-X20, trace, penolakan weak/semi-weak key, `key_feedback` (validasi live), input tidak valid, dekripsi teks 8-byte non-padded |
+| `tests/test_ui.py` | Test antarmuka Streamlit via `streamlit.testing.v1.AppTest`: aplikasi boot langsung ke satu halaman tool (3 input teks, 1 segmented control, tanpa radio), toggle varian dan reset kunci default, umpan balik live kunci, round-trip DES-16 dan DES-X20 (master key `des-x20-demo`), pesan penolakan weak key, kunci kosong yang tetap kosong, expander trace, serta tidak ada salinan landing/dashboard lama |
 | `environment.yml`, `requirements.txt` | Definisi lingkungan (`des-mods`: python 3.11, numpy, pytest, streamlit 1.69.0 via pip) dan pin pip (streamlit 1.69.0, numpy 2.4.6, pytest 9.2.0) |
 
 ### 9.2 Perintah reproduksi
@@ -522,7 +516,7 @@ pytest -q
 # 3. bangkitkan ulang hasil eksperimen -> results/experiments.json
 python scripts/run_experiments.py
 
-# 4. jalankan web demo -> http://localhost:8501 (V1 default; /v1../v5, /vN-tool)
+# 4. jalankan web demo -> http://localhost:8501 (satu halaman tool di root `/`)
 streamlit run streamlit_app.py
 ```
 
@@ -530,9 +524,9 @@ streamlit run streamlit_app.py
 
 | Route | Isi | Sumber data |
 |---|---|---|
-| `/` | Landing V1 Launcher (default) | `results/experiments.json` |
-| `/v1` … `/v5` | Landing lima variasi (tanpa form input), vektor uji statis, dashboard | `results/experiments.json` lewat `ui/data.py` |
-| `/v1-tool` … `/v5-tool` | Tool enkripsi/dekripsi, hasil, dan trace | `ui/crypto.py` → `des_mod` (di proses Python) |
+| `/` | Satu halaman tool: pemilih varian DES-16 / DES-20 / DES-X20 (tombol tersegmentasi), input plaintext/kunci/ciphertext, tombol Enkripsi/Dekripsi, hasil, dan trace | `ui/crypto.py` → `des_mod` (di proses Python) |
+
+Tidak ada route `/v1`–`/v5` maupun `/v1-tool`–`/v5-tool`, landing page, dashboard, atau `st.navigation`; lima variasi desain lama diarsipkan di `VERSI-DESAIN.md`. UI tidak membaca `results/experiments.json`; berkas itu tetap dihasilkan `scripts/run_experiments.py` untuk angka laporan.
 
 Aturan input halaman tool dirangkum di bagian 6.3. Kesalahan validasi (kunci DES-16/DES-20 kosong atau bukan tepat 8 byte UTF-8, plaintext kosong, ciphertext bukan kelipatan 16 karakter hex, master key kosong, weak/semi-weak key ditolak) ditampilkan sebagai pesan inline di panel hasil halaman tool, bukan kode status HTTP; umpan balik live di bawah kolom kunci sudah menunjukkan penghitung byte, label status, dan peringatan sebelum tombol ditekan.
 
