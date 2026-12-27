@@ -1,4 +1,4 @@
-"""Tema Raycast untuk Streamlit: bundel CSS (font self-host base64), topbar, footer."""
+"""Tema Raycast untuk Streamlit: bundel CSS (font self-host base64), masthead, CSS kontrol varian."""
 
 from __future__ import annotations
 
@@ -12,8 +12,6 @@ import streamlit as st
 UI_DIR = Path(__file__).resolve().parent
 ROOT_DIR = UI_DIR.parent
 FONT_DIR = ROOT_DIR / "assets" / "fonts"
-
-VARIANT_NAMES = {1: "Launcher", 2: "Split Workbench", 3: "Data-first", 4: "Editorial", 5: "Spotlight"}
 
 _LINK_RE = re.compile(r"<a (?![^>]*\btarget=)")
 
@@ -62,14 +60,52 @@ _KEY_FEEDBACK_CSS = """
 .st-key-field-key .field__status-note { color: var(--color-ink-2); font-size: var(--text-sm); line-height: 1.4; }
 """
 
+_TOOL_CSS = """
+/* Satu halaman tool: layout dua kolom dan kontrol varian (segmented control) */
+.st-key-tool-root { max-width: 1120px; padding-top: var(--space-lg); }
+.st-key-tool-root .tool-intro { margin-bottom: var(--space-lg); }
+.st-key-tool-root .tool-intro h1 { font-size: clamp(1.75rem, 1.4rem + 1.6vw, 2.5rem); max-width: 24ch; }
+.st-key-tool-root .tool-intro .lead { max-width: 46ch; }
+
+.st-key-variant { margin: 0; }
+.st-key-variant [data-testid="stButtonGroup"] { width: 100%; margin: 0; }
+.st-key-variant [data-testid="stButtonGroup"] > div:last-child,
+.st-key-variant [data-testid="stButtonGroup"] [role="group"] {
+  display: flex !important; gap: 4px; align-items: stretch; width: 100%; box-sizing: border-box;
+  padding: 4px; border: 1px solid var(--color-line); border-radius: var(--radius-pill);
+  background: var(--color-well);
+}
+.st-key-variant button[data-variant="segmented_control"] {
+  display: flex !important; flex: 1 1 0; align-items: center; justify-content: center; min-width: 0;
+  min-height: 44px; padding: 0 var(--space-xs) !important;
+  border: 1px solid transparent !important; border-radius: var(--radius-md) !important;
+  background: transparent !important; color: var(--color-ink-2) !important;
+  font-family: var(--font-body) !important; font-size: var(--text-sm) !important; font-weight: 500 !important;
+  line-height: 1.2; white-space: nowrap; cursor: pointer; box-shadow: none !important;
+  transition: background-color var(--dur-short) var(--ease-out), color var(--dur-short) var(--ease-out),
+    border-color var(--dur-short) var(--ease-out);
+}
+.st-key-variant button[data-variant="segmented_control"] * { color: inherit !important; font: inherit !important; }
+@media (hover: hover) {
+  .st-key-variant button[data-variant="segmented_control"]:hover {
+    background: var(--color-panel) !important; color: var(--color-ink) !important;
+  }
+}
+.st-key-variant button[data-variant="segmented_control"]:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
+.st-key-variant button[data-variant="segmented_control"][data-selected="true"],
+.st-key-variant button[data-variant="segmented_control"][aria-pressed="true"] {
+  background: var(--color-brand-soft) !important; border-color: var(--color-brand) !important;
+  color: var(--color-brand-strong) !important;
+}
+"""
+
 
 @functools.lru_cache(maxsize=1)
 def css_bundle() -> str:
-    """raycast.css → streamlit.css → variations.css, didahului @font-face base64."""
+    """raycast.css → streamlit.css, didahului @font-face base64 dan CSS tool."""
     ray = (UI_DIR / "raycast.css").read_text(encoding="utf-8")
     ray = re.sub(r"@font-face\s*\{[^}]*\}", "", ray)
     shell = (UI_DIR / "streamlit.css").read_text(encoding="utf-8")
-    variations = (UI_DIR / "variations.css").read_text(encoding="utf-8")
     return (
         "<style>\n"
         + _font_faces()
@@ -78,7 +114,7 @@ def css_bundle() -> str:
         + "\n"
         + shell
         + "\n"
-        + variations
+        + _TOOL_CSS
         + "\n"
         + _KEY_FEEDBACK_CSS
         + "\n</style>"
@@ -89,61 +125,11 @@ def inject_css() -> None:
     st.markdown(css_bundle(), unsafe_allow_html=True)
 
 
-def topbar(variant: int, page: str) -> str:
-    links = []
-    for n in range(1, 6):
-        href = f"/v{n}-tool" if page == "tool" else f"/v{n}"
-        current = ' aria-current="page"' if n == variant else ""
-        label = f"V{n} {VARIANT_NAMES[n]}" + (", variasi aktif" if n == variant else "")
-        links.append(f'<a class="switch__link" href="{href}"{current} aria-label="{label}">V{n}</a>')
-    if page == "tool":
-        brand = (
-            f'<a class="brand" href="/v{variant}" aria-label="DES Lab, kembali ke landing">'
-            '<span class="brand__mark" aria-hidden="true"></span>DES Lab</a>'
-        )
-        nav_label = "Variasi desain halaman tool"
-    else:
-        brand = (
-            '<a class="brand" href="#atas" aria-label="DES Lab">'
-            '<span class="brand__mark" aria-hidden="true"></span>DES Lab</a>'
-        )
-        nav_label = "Variasi desain"
+def masthead() -> str:
+    """Header minimal: wordmark DES Lab tanpa tautan navigasi."""
     return self_targets(
         '<div class="des-page des-chrome">'
-        f'<header class="topbar"><div class="container topbar__in">{brand}'
-        f'<nav class="switch" aria-label="{nav_label}">{"".join(links)}</nav>'
+        '<header class="topbar"><div class="container topbar__in">'
+        '<span class="brand"><span class="brand__mark" aria-hidden="true"></span>DES Lab</span>'
         "</div></header></div>"
-    )
-
-
-def footer(variant: int, page: str) -> str:
-    if page == "tool":
-        nav = (
-            f'<a href="/v{variant}">Kembali ke landing</a>'
-            f'<a href="/v{variant}#hasil">Hasil eksperimen</a>'
-            f'<a href="/v{variant}#metode">Metode</a>'
-        )
-    else:
-        nav = (
-            f'<a href="/v{variant}-tool">Coba enkripsi</a>'
-            '<a href="#hasil">Hasil eksperimen</a>'
-            '<a href="#metode">Metode</a>'
-        )
-    return self_targets(
-        '<footer class="footer"><div class="container footer__in">'
-        '<div class="footer__brand"><p class="footer__name">DES Lab</p>'
-        '<p class="footer__line">Alat bantu belajar DES klasik, DES-20, dan DES-X20. Bukan untuk produksi.</p></div>'
-        f'<nav class="footer__nav" aria-label="Tautan halaman">{nav}</nav>'
-        "</div></footer>"
-    )
-
-
-def landing_shell(variant: int, inner_html: str) -> str:
-    """Bungkus konten landing menjadi satu dokumen HTML lengkap untuk st.markdown."""
-    return self_targets(
-        f'<div class="des-page" data-variant="v{variant}" data-page="landing">'
-        f"{topbar(variant, 'landing')}"
-        f'<main id="konten">{inner_html}</main>'
-        f"{footer(variant, 'landing')}"
-        "</div>"
     )

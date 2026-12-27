@@ -1,10 +1,8 @@
-"""Test logika inti DES Lab lewat modul ``ui.crypto`` dan ``ui.data``.
+"""Test logika inti DES Lab lewat modul ``ui.crypto``.
 
 Semua perilaku enkripsi/dekripsi dipanggil langsung sebagai fungsi Python
 tanpa server HTTP.
 """
-
-import json
 
 import pytest
 
@@ -16,7 +14,7 @@ from des_mod.variant import (
     check_key,
     derive_keys_from_master,
 )
-from ui import crypto, data
+from ui import crypto
 from ui.crypto import WEAK_KEY_MESSAGE, decrypt_text, encrypt_text, key_feedback
 
 
@@ -493,64 +491,3 @@ def test_decrypt_non_padded_invalid_utf8_returns_null_text():
     assert dec["plaintext_hex"] == "a2b886f25c3235d5"
     assert dec["plaintext_text"] is None
     assert dec["unpadded"] is False
-
-
-# --------------------------------------------------------------------------
-# ui.data: memuat results/experiments.json
-# --------------------------------------------------------------------------
-
-
-def test_load_experiments_data():
-    loaded, error = data.load_experiments()
-    assert error is None
-    assert isinstance(loaded, dict)
-    for key in data.REQUIRED_KEYS:
-        assert key in loaded, key
-
-    assert loaded["regression"]["pass"] is True
-    assert loaded["regression"]["actual_cipher_hex"] == "56f1d5c852af813f"
-
-    comp = loaded["complementation"]
-    assert comp["des16"]["trials"] == 200
-    assert comp["des16"]["matches"] == 200
-    assert comp["des16"]["rate"] == 1.0
-    assert comp["desx20"]["trials"] == 200
-    assert comp["desx20"]["matches"] == 0
-    assert comp["desx20"]["rate"] == 0.0
-
-    assert isinstance(loaded["sac_vs_rounds"], list)
-    assert len(loaded["sac_vs_rounds"]) == 9
-
-    weak = loaded["weak_key"]
-    assert len(weak["checked"]) == 16
-    assert all(entry["modified_rejected"] is True for entry in weak["checked"])
-    assert weak["all_modified_rejected"] is True
-
-
-def test_load_experiments_missing_file(monkeypatch, tmp_path):
-    monkeypatch.setattr(data, "RESULTS_PATH", tmp_path / "tidak_ada.json")
-    loaded, error = data.load_experiments()
-    assert loaded == {}
-    assert error is not None
-    assert "experiments.json" in error
-    assert "tidak ditemukan" in error
-
-
-def test_load_experiments_corrupt_file(monkeypatch, tmp_path):
-    bad = tmp_path / "rusak.json"
-    bad.write_text("{bukan json", encoding="utf-8")
-    monkeypatch.setattr(data, "RESULTS_PATH", bad)
-    loaded, error = data.load_experiments()
-    assert loaded == {}
-    assert error is not None
-    assert "rusak" in error
-
-
-def test_load_experiments_incomplete_file(monkeypatch, tmp_path):
-    partial = tmp_path / "sebagian.json"
-    partial.write_text(json.dumps({"meta": {}}), encoding="utf-8")
-    monkeypatch.setattr(data, "RESULTS_PATH", partial)
-    loaded, error = data.load_experiments()
-    assert loaded == {}
-    assert error is not None
-    assert "tidak lengkap" in error

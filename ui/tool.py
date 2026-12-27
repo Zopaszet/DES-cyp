@@ -2,66 +2,26 @@
 
 from __future__ import annotations
 
+import html
 from typing import Any, Callable
 
 import streamlit as st
 
 from . import theme
 from .crypto import VARIANTS, chunk_bits, decrypt_text, encrypt_text, key_feedback
-from .dashboard import esc, up
 
-TOOL_META: dict[int, dict[str, Any]] = {
-    1: {
-        "h1": "Panel alat DES Lab.",
-        "lead": "Pilih varian, isi plaintext dan kunci, lalu baca hasilnya.",
-        "chrome": "window",
-        "bar": True,
-        "cols": [1, 1],
-    },
-    2: {
-        "h1": "Meja kerja enkripsi DES.",
-        "lead": "Panel alat di kiri, hasil dan trace di kanan.",
-        "chrome": "plain",
-        "bar": False,
-        "cols": [5, 8],
-    },
-    3: {
-        "h1": "Panel alat enkripsi DES.",
-        "lead": "Isi plaintext dan kunci, lalu baca hasilnya.",
-        "chrome": "panel",
-        "bar": False,
-        "cols": [1, 1],
-    },
-    4: {
-        "h1": "Coba enkripsi, lihat setiap putaran.",
-        "lead": "Satu panel untuk DES-16, DES-20, dan DES-X20.",
-        "chrome": "frame",
-        "bar": False,
-        "cols": [1, 1],
-    },
-    5: {
-        "h1": "Panel alat DES.",
-        "lead": "Enkripsi, dekripsi, dan trace dalam satu kolom.",
-        "chrome": "shell",
-        "bar": False,
-        "cols": [1, 1],
-    },
-}
+
+def esc(value: Any) -> str:
+    return html.escape("" if value is None else str(value), quote=True)
+
+
+def up(value: Any) -> str:
+    return ("" if value is None else str(value)).upper()
+
 
 def _wrap(html_text: str) -> str:
     """Bungkus potongan HTML tool dengan .des-page agar aturan tipografi Raycast berlaku."""
     return theme.self_targets(f'<div class="des-page des-wrap">{html_text}</div>')
-
-
-_LAUNCHER_BAR = (
-    '<div class="launcher__bar">'
-    '<span class="launcher__icon" aria-hidden="true"><svg class="icon" viewBox="0 0 24 24" fill="none" '
-    'stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/>'
-    '<path d="m20 20-3.5-3.5"/></svg></span>'
-    '<span class="launcher__title">Enkripsi dan dekripsi DES</span>'
-    '<span class="chip chip--brand">16 sampai 20 putaran</span>'
-    "</div>"
-)
 
 
 # --------------------------------------------------------------------------
@@ -69,37 +29,34 @@ _LAUNCHER_BAR = (
 # --------------------------------------------------------------------------
 
 
-def _k(name: str, page_no: int) -> str:
-    """Kunci session_state per halaman tool agar tiap varian mulai dari default."""
-    return f"{name}_{page_no}"
+def _current_variant() -> str:
+    variant = st.session_state.get("variant", "des16")
+    return variant if variant in VARIANTS else "des16"
 
 
-def _on_variant_change(page_no: int) -> None:
-    variant = st.session_state.get(_k("variant", page_no), "des16")
-    if variant not in VARIANTS:
-        variant = "des16"
-    st.session_state[_k("keyval", page_no)] = VARIANTS[variant]["keyDefault"]
+def _on_variant_change() -> None:
+    st.session_state["keyval"] = VARIANTS[_current_variant()]["keyDefault"]
 
 
-def _encrypt_cb(page_no: int) -> Callable[[], None]:
+def _encrypt_cb() -> Callable[[], None]:
     def cb() -> None:
-        variant = st.session_state.get(_k("variant", page_no), "des16")
-        plaintext = st.session_state.get(_k("plaintext", page_no), "")
-        keyval = st.session_state.get(_k("keyval", page_no), "")
+        variant = _current_variant()
+        plaintext = st.session_state.get("plaintext", "")
+        keyval = st.session_state.get("keyval", "")
         result = encrypt_text(variant, plaintext, keyval)
-        st.session_state[f"result_{page_no}"] = result
+        st.session_state["result"] = result
         if result.get("ok"):
-            st.session_state[_k("ciphertext", page_no)] = result["cipher_hex"]
+            st.session_state["ciphertext"] = result["cipher_hex"]
 
     return cb
 
 
-def _decrypt_cb(page_no: int) -> Callable[[], None]:
+def _decrypt_cb() -> Callable[[], None]:
     def cb() -> None:
-        variant = st.session_state.get(_k("variant", page_no), "des16")
-        keyval = st.session_state.get(_k("keyval", page_no), "")
-        ciphertext = st.session_state.get(_k("ciphertext", page_no), "") or ""
-        st.session_state[f"result_{page_no}"] = decrypt_text(variant, ciphertext, keyval)
+        variant = _current_variant()
+        keyval = st.session_state.get("keyval", "")
+        ciphertext = st.session_state.get("ciphertext", "") or ""
+        st.session_state["result"] = decrypt_text(variant, ciphertext, keyval)
 
     return cb
 
@@ -155,8 +112,8 @@ def _result_head(title: str, res: dict[str, Any]) -> str:
     )
 
 
-def _render_output(page_no: int) -> None:
-    res = st.session_state.get(f"result_{page_no}")
+def _render_output() -> None:
+    res = st.session_state.get("result")
     if not res:
         st.markdown(
             _wrap(
@@ -250,7 +207,7 @@ def _key_feedback_html(fb: dict[str, Any]) -> str:
 
 
 @st.fragment
-def _render_key_field(page_no: int, variant: str) -> None:
+def _render_key_field(variant: str) -> None:
     spec = VARIANTS.get(variant, VARIANTS["des16"])
     st.markdown(
         _wrap(f'<p class="st-field-label">{esc(spec["keyLabel"])}</p>'),
@@ -258,12 +215,12 @@ def _render_key_field(page_no: int, variant: str) -> None:
     )
     value = st.text_input(
         spec["keyLabel"],
-        key=_k("keyval", page_no),
+        key="keyval",
         label_visibility="collapsed",
         live=True,
     )
     if not isinstance(value, str):
-        value = st.session_state.get(_k("keyval", page_no), "")
+        value = st.session_state.get("keyval", "")
     st.markdown(
         _wrap(_key_feedback_html(key_feedback(variant, value))),
         unsafe_allow_html=True,
@@ -274,31 +231,29 @@ def _render_key_field(page_no: int, variant: str) -> None:
     )
 
 
-def _render_controls(page_no: int) -> None:
+def _render_controls() -> None:
     st.markdown(_wrap('<p class="st-legend">Varian</p>'), unsafe_allow_html=True)
-    st.radio(
+    st.segmented_control(
         "Varian",
         options=list(VARIANTS.keys()),
+        selection_mode="single",
+        required=True,
         format_func=lambda key: VARIANTS[key]["label"],
-        key=_k("variant", page_no),
-        horizontal=True,
+        key="variant",
         label_visibility="collapsed",
         on_change=_on_variant_change,
-        args=(page_no,),
     )
-    variant = st.session_state.get(_k("variant", page_no), "des16")
-    if variant not in VARIANTS:
-        variant = "des16"
+    variant = _current_variant()
     spec = VARIANTS[variant]
     # Hanya isi default bila kunci belum ada; string kosong "" adalah pilihan pengguna.
-    if st.session_state.get(_k("keyval", page_no)) is None:
-        st.session_state[_k("keyval", page_no)] = spec["keyDefault"]
+    if st.session_state.get("keyval") is None:
+        st.session_state["keyval"] = spec["keyDefault"]
     st.markdown(_wrap(f'<p class="tool__desc">{esc(spec["desc"])}</p>'), unsafe_allow_html=True)
 
     with st.container(key="field-plaintext"):
         st.markdown(_wrap('<p class="st-field-label">Plaintext</p>'), unsafe_allow_html=True)
         st.text_input(
-            "Plaintext", key=_k("plaintext", page_no), label_visibility="collapsed", placeholder="COMPUTER"
+            "Plaintext", key="plaintext", label_visibility="collapsed", placeholder="COMPUTER"
         )
         st.markdown(
             _wrap('<p class="field__help">Teks UTF-8, padding PKCS#7 per blok 8 byte.</p>'),
@@ -306,13 +261,13 @@ def _render_controls(page_no: int) -> None:
         )
 
     with st.container(key="field-key"):
-        _render_key_field(page_no, variant)
+        _render_key_field(variant)
 
     with st.container(key="field-ciphertext"):
         st.markdown(_wrap('<p class="st-field-label">Ciphertext (hex)</p>'), unsafe_allow_html=True)
         st.text_input(
             "Ciphertext (hex)",
-            key=_k("ciphertext", page_no),
+            key="ciphertext",
             label_visibility="collapsed",
             placeholder="56f1d5c852af813f",
         )
@@ -326,61 +281,53 @@ def _render_controls(page_no: int) -> None:
         with col_enc:
             st.button(
                 "Enkripsi",
-                key=f"btn-encrypt-{page_no}",
+                key="btn-encrypt",
                 type="primary",
                 width="stretch",
-                on_click=_encrypt_cb(page_no),
+                on_click=_encrypt_cb(),
             )
         with col_dec:
             st.button(
                 "Dekripsi",
-                key=f"btn-decrypt-{page_no}",
+                key="btn-decrypt",
                 width="stretch",
-                on_click=_decrypt_cb(page_no),
+                on_click=_decrypt_cb(),
             )
 
 
 # --------------------------------------------------------------------------
-# Halaman tool
+# Halaman tool tunggal
 # --------------------------------------------------------------------------
 
 
-def render_tool(page_no: int) -> None:
-    meta = TOOL_META[page_no]
+def render_tool() -> None:
+    # Nilai awal widget (hanya bila belum ada di session_state)
+    if st.session_state.get("variant") not in VARIANTS:
+        st.session_state["variant"] = "des16"
+    if "plaintext" not in st.session_state:
+        st.session_state["plaintext"] = "COMPUTER"
+    if "keyval" not in st.session_state:
+        st.session_state["keyval"] = VARIANTS[_current_variant()]["keyDefault"]
+    if "ciphertext" not in st.session_state:
+        st.session_state["ciphertext"] = ""
 
-    # Nilai awal widget per halaman (hanya bila belum ada di session_state)
-    if st.session_state.get(_k("variant", page_no)) not in VARIANTS:
-        st.session_state[_k("variant", page_no)] = "des16"
-    if _k("plaintext", page_no) not in st.session_state:
-        st.session_state[_k("plaintext", page_no)] = "COMPUTER"
-    if _k("keyval", page_no) not in st.session_state:
-        st.session_state[_k("keyval", page_no)] = VARIANTS[st.session_state[_k("variant", page_no)]]["keyDefault"]
-    if _k("ciphertext", page_no) not in st.session_state:
-        st.session_state[_k("ciphertext", page_no)] = ""
-
-    st.markdown(theme.topbar(page_no, "tool"), unsafe_allow_html=True)
+    st.markdown(theme.masthead(), unsafe_allow_html=True)
 
     with st.container(key="tool-root"):
-        with st.container(key=f"tool-page-{page_no}"):
-            st.markdown(
-                _wrap(
-                    '<div class="tool-intro">'
-                    f'<a class="back" href="/v{page_no}">Kembali ke landing</a>'
-                    f'<h1 id="tool-title">{esc(meta["h1"])}</h1>'
-                    f'<p class="lead">{esc(meta["lead"])}</p>'
-                    "</div>"
-                ),
-                unsafe_allow_html=True,
-            )
-            with st.container(key=f"tool-{meta['chrome']}"):
-                if meta["bar"]:
-                    st.markdown(_wrap(_LAUNCHER_BAR), unsafe_allow_html=True)
-                col_controls, col_output = st.columns(meta["cols"], gap="small")
-                with col_controls:
-                    with st.container(key="tool-controls"):
-                        _render_controls(page_no)
-                with col_output:
-                    with st.container(key="tool-output"):
-                        _render_output(page_no)
-
-    st.markdown(theme.footer(page_no, "tool"), unsafe_allow_html=True)
+        st.markdown(
+            _wrap(
+                '<div class="tool-intro">'
+                '<h1 id="tool-title">Enkripsi dan dekripsi DES</h1>'
+                '<p class="lead">Pilih varian, isi plaintext dan kunci, lalu baca hasilnya.</p>'
+                "</div>"
+            ),
+            unsafe_allow_html=True,
+        )
+        with st.container(key="tool-plain"):
+            col_controls, col_output = st.columns([5, 8], gap="small")
+            with col_controls:
+                with st.container(key="tool-controls"):
+                    _render_controls()
+            with col_output:
+                with st.container(key="tool-output"):
+                    _render_output()
