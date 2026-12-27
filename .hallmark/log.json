@@ -1,0 +1,35 @@
+[
+ {
+  "shape": "Workbench",
+  "theme": "Console",
+  "axes": "dark/grotesk-sans/chromatic-amber",
+  "genre": "modern-minimal",
+  "job": "try",
+  "hero": "Settled",
+  "nav": "edge-aligned: wordmark left, two anchor links right, sentence case",
+  "footer": "colophon: wordmark, one line, three anchor links",
+  "imagery": "product built: the DES test-vector readout and the live encrypt/decrypt tool, no photographs",
+  "photos": [],
+  "entry": "hero readout beside the headline, actions to #coba and #hasil-uji",
+  "fingerprint": "Left-margin|Single column|Hairline|Solid|None|None",
+  "sections": [
+   "Hero: vektor uji DES klasik",
+   "Coba: panel enkripsi dan dekripsi",
+   "Uji regresi dan komplementasi",
+   "Longsoran per putaran (SAC)",
+   "Sensitivitas kunci dan waktu",
+   "Kunci lemah dan ruang kunci",
+   "Metode dan batasan",
+   "Footer colophon"
+  ],
+  "signature": "the DES test-vector readout in the hero and the live encrypt/decrypt panel that runs the real cipher",
+  "waived": [],
+  "draw": "fb7faa",
+  "swap": "the draw dealt Conversational FAQ, a download-led hero and a Grid; the material refuses all three (no FAQ, no download, no screenshots), so the page is a Workbench of the real tool and the experiment record",
+  "outcome": "Floor 0 FAIL, Reflex 0 (none waived), sloplint static 4 files clean and URL render clean, finish-review: fresh subagent verdict fix, 7 findings all addressed, re-rendered clean; hero review not run as a separate pass",
+  "prompt": "Bangun frontend web mobile-first bergaya Hallmark untuk proyek DES di web/static (index.html + CSS + JS vanilla) yang di-serve Flask web/app.py: panel interaktif enkripsi/dekripsi DES klasik (DES-16), DES-20, dan DES-X20, plus dashboard hasil eksperimen dari GET /api/experiments; semua copy Bahasa Indonesia; data nyata tanpa angka cadangan.",
+  "scope": "page",
+  "date": "2026-12-27",
+  "mode": "build"
+ }
+]

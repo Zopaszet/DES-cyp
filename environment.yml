@@ -1,0 +1,10 @@
+name: des-mods
+channels:
+  - conda-forge
+dependencies:
+  - python=3.11
+  - numpy
+  - pytest
+  - pip
+  - pip:
+      - streamlit==1.69.0

@@ -1,0 +1,41 @@
+# --- Python ---------------------------------------------------------------
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+.coverage.*
+htmlcov/
+.ipynb_checkpoints/
+
+# --- Virtual environment / conda -----------------------------------------
+.venv/
+venv/
+env/
+.conda/
+conda-meta/
+
+# --- Streamlit ------------------------------------------------------------
+.streamlit/secrets.toml
+
+# --- OS / editor ----------------------------------------------------------
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
+*.swp
+*.swo
+*~
+
+# --- Log & berkas sementara ----------------------------------------------
+*.log
+*.tmp
+
+# --- Artefak desain & screenshot lokal -----------------------------------
+.hallmark/shots/
+.hallmark/raycast-shots/
+.hallmark/streamlit-shots/*
+!.hallmark/streamlit-shots/.gitkeep
