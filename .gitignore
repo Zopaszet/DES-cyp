@@ -39,3 +39,6 @@ Thumbs.db
 .hallmark/raycast-shots/
 .hallmark/streamlit-shots/*
 !.hallmark/streamlit-shots/.gitkeep
+
+# --- Berkas presentasi lokal ----------------------------------------------
+*.pptx
