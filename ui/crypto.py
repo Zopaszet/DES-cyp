@@ -1,7 +1,8 @@
 """Logika enkripsi/dekripsi DES Lab yang dipanggil langsung di proses Python.
 
 Aturan yang dipakai:
-- DES-16 / DES-20 memakai kunci hex 16 karakter; DES-20 menolak weak/semi-weak key.
+- DES-16 / DES-20 memakai kunci teks bebas tepat 8 byte UTF-8 (karakter apa saja);
+  DES-20 menolak weak/semi-weak key.
 - DES-X20 memakai master key teks bebas yang diturunkan menjadi K, K1, K2 (SHA-256).
 - Plaintext teks UTF-8: bila panjang byte bukan kelipatan 8 diberi padding PKCS#7;
   bila sudah kelipatan 8 tidak diberi padding.
@@ -24,10 +25,10 @@ WEAK_KEY_MESSAGE = (
 VARIANTS: dict[str, dict[str, Any]] = {
     "des16": {
         "label": "DES-16",
-        "keyMode": "hex",
-        "keyDefault": "133457799BBCDFF1",
-        "keyLabel": "Kunci (hex)",
-        "keyHelp": "16 karakter hex; bit parity diabaikan.",
+        "keyMode": "text",
+        "keyDefault": "kunci-16",
+        "keyLabel": "Kunci (8 byte)",
+        "keyHelp": "Teks bebas tepat 8 byte UTF-8 (karakter apa saja, termasuk simbol); bit parity diabaikan.",
         "desc": "DES klasik, 16 putaran, kunci 56 bit.",
         "rounds": 16,
         "shifts": STANDARD_SHIFTS_16,
@@ -35,10 +36,10 @@ VARIANTS: dict[str, dict[str, Any]] = {
     },
     "des20": {
         "label": "DES-20",
-        "keyMode": "hex",
-        "keyDefault": "133457799BBCDFF1",
-        "keyLabel": "Kunci (hex)",
-        "keyHelp": "16 karakter hex; bit parity diabaikan.",
+        "keyMode": "text",
+        "keyDefault": "kunci-16",
+        "keyLabel": "Kunci (8 byte)",
+        "keyHelp": "Teks bebas tepat 8 byte UTF-8 (karakter apa saja, termasuk simbol); bit parity diabaikan.",
         "desc": "DES dengan 20 putaran dan pergeseran kunci tambahan.",
         "rounds": 20,
         "shifts": SHIFTS_20,
@@ -71,17 +72,17 @@ def _error(title: str, message: str) -> dict[str, Any]:
     return {"ok": False, "title": title, "message": message}
 
 
-def _parse_hex_key(value: str, label: str) -> bytes:
-    text = (value or "").strip()
-    if len(text) != 16:
-        raise ToolError("Kunci tidak valid", f"{label} harus 16 karakter hex (8 byte).")
-    try:
-        return bytes.fromhex(text)
-    except ValueError as exc:
+def _parse_text_key(value: str, label: str) -> bytes:
+    text = value if isinstance(value, str) else ""
+    if text == "":
+        raise ToolError("Kunci tidak valid", f"{label} tidak boleh kosong.")
+    data = text.encode("utf-8")
+    if len(data) != 8:
         raise ToolError(
             "Kunci tidak valid",
-            f"{label} bukan hex yang valid; gunakan karakter 0-9 dan a-f.",
-        ) from exc
+            f"{label} harus tepat 8 byte UTF-8 (saat ini {len(data)} byte).",
+        )
+    return data
 
 
 def _resolve_keys(
@@ -89,7 +90,7 @@ def _resolve_keys(
 ) -> tuple[bytes, bytes | None, bytes | None, dict[str, str] | None]:
     spec = VARIANTS[variant]
     if not spec["is_desx"]:
-        return _parse_hex_key(key_input, "Kunci"), None, None, None
+        return _parse_text_key(key_input, "Kunci"), None, None, None
     master = key_input if isinstance(key_input, str) else ""
     if master == "":
         raise ToolError("Kunci tidak valid", "Master key tidak boleh kosong.")

@@ -77,13 +77,14 @@ def test_tool_pages_have_form_widgets():
 def test_tool_encrypt_decrypt_roundtrip():
     at = AppTest.from_function(_tool_app, args=(1,), default_timeout=30)
     at.run(timeout=30)
+    assert at.session_state["keyval_1"] == "kunci-16"
     at.text_input[0].set_value("COMPUTER")
     at.button[0].click().run(timeout=30)
     assert not at.exception
-    assert [c.value for c in at.code] == ["56F1D5C852AF813F"]
+    assert [c.value for c in at.code] == ["D3AEBF956A2F6856"]
     result = at.session_state["result_1"]
     assert result["ok"] is True
-    assert result["cipher_hex"] == "56f1d5c852af813f"
+    assert result["cipher_hex"] == "d3aebf956a2f6856"
 
     at.button[1].click().run(timeout=30)
     assert not at.exception
@@ -113,7 +114,7 @@ def test_tool_weak_key_shows_friendly_error():
     at.run(timeout=30)
     at.radio[0].set_value("des20").run(timeout=30)
     at.text_input[0].set_value("COMPUTER")
-    at.text_input[1].set_value("0101010101010101")
+    at.text_input[1].set_value("\x01" * 8)
     at.button[0].click().run(timeout=30)
     assert not at.exception
     result = at.session_state["result_1"]

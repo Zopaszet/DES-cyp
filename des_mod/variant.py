@@ -54,17 +54,11 @@ _ALT1 = 0x0AAAAAAA
 
 
 def _key_to_bytes(key: bytes | bytearray | str) -> bytes:
-    """Normalisasi kunci 64-bit menjadi bytes 8 byte."""
+    """Normalisasi kunci 64-bit menjadi bytes 8 byte UTF-8."""
     if isinstance(key, str):
-        if len(key) == 16:
-            try:
-                key = bytes.fromhex(key)
-            except ValueError as exc:
-                raise ValueError("Kunci hex tidak valid") from exc
-        else:
-            key = key.encode("utf-8")
+        key = key.encode("utf-8")
     if not isinstance(key, (bytes, bytearray)) or len(key) != 8:
-        raise ValueError("Kunci harus 8 byte (atau 16 karakter hex)")
+        raise ValueError("Kunci harus 8 byte UTF-8")
     return bytes(key)
 
 

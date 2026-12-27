@@ -422,7 +422,7 @@ Aturan route dan pemisahan halaman:
 
 - `/` menyajikan landing **V1 Launcher** (default; sama dengan `/v1`), didaftarkan lewat `st.navigation` + `st.Page` di `streamlit_app.py`.
 - Landing (`/v1`–`/v5`) **tidak memuat formulir input**. Isinya adalah vektor uji DES klasik yang statis (`COMPUTER`, kunci `133457799BBCDFF1`, ciphertext `56F1D5C852AF813F`, dibaca dari `results/experiments.json`), tautan ke halaman tool, dan dashboard hasil eksperimen.
-- Formulir input ada di halaman tool terpisah (`/v1-tool`–`/v5-tool`): pilihan varian **DES-16 / DES-20 / DES-X20**, input plaintext (nilai awal `COMPUTER`), kunci hex 16 karakter atau *Master key* (DES-X20, nilai awal `des-x20-demo`), input ciphertext, tombol **Enkripsi** dan **Dekripsi**, serta area hasil berisi ciphertext + biner (atau plaintext + hex), kunci turunan `K, K1, K2`, pre-whitening untuk DES-X20, dan tabel proses per putaran (`L`/`R` hex, blok pertama) dalam expander.
+- Formulir input ada di halaman tool terpisah (`/v1-tool`–`/v5-tool`): pilihan varian **DES-16 / DES-20 / DES-X20**, input plaintext (nilai awal `COMPUTER`), **Kunci (8 byte)** teks bebas tepat 8 byte UTF-8 (nilai awal `kunci-16`) atau *Master key* (DES-X20, nilai awal `des-x20-demo`), input ciphertext, tombol **Enkripsi** dan **Dekripsi**, serta area hasil berisi ciphertext + biner (atau plaintext + hex), kunci turunan `K, K1, K2`, pre-whitening untuk DES-X20, dan tabel proses per putaran (`L`/`R` hex, blok pertama) dalam expander.
 
 Dashboard pada semua variasi memuat uji regresi DES-16 dan sifat komplementasi, grafik SAC SVG + tabel per putaran, sensitivitas kunci, waktu komputasi, kunci lemah, ruang kunci, serta metode dan batasan. Semua angka dashboard dibaca dari `results/experiments.json` lewat `ui/data.py` (berkas divalidasi kunci wajibnya); tidak ada angka cadangan/karangan di kode UI. Grafik SAC dirender sebagai SVG di `ui/dashboard.py`. Bila `results/experiments.json` tidak ada, rusak, atau tidak lengkap, dashboard menampilkan pesan kesalahan yang menyarankan menjalankan `python scripts/run_experiments.py`.
 
@@ -433,7 +433,7 @@ Enkripsi/dekripsi halaman tool dijalankan oleh `ui/crypto.py` yang memanggil `de
 | Aspek | Aturan |
 |---|---|
 | Varian di UI | `des16`, `des20`, `desx20` |
-| Kunci DES-16 / DES-20 | Kunci hex 16 karakter (nilai awal `133457799BBCDFF1`); bit parity diabaikan |
+| Kunci DES-16 / DES-20 | Label **Kunci (8 byte)**: teks bebas tepat 8 byte UTF-8 (karakter apa saja, termasuk simbol; nilai awal `kunci-16`); bit parity diabaikan |
 | Kunci DES-X20 | *Master key* teks bebas (nilai awal `des-x20-demo`) yang diturunkan menjadi `K, K1, K2` lewat SHA-256 |
 | Plaintext | Teks UTF-8; padding PKCS#7 hanya bila panjang byte bukan kelipatan 8; bila sudah kelipatan 8 tidak ditambah padding |
 | Ciphertext | Wajib kelipatan 16 karakter hex (8 byte) |
@@ -442,6 +442,8 @@ Enkripsi/dekripsi halaman tool dijalankan oleh `ui/crypto.py` yang memanggil `de
 | Hasil enkripsi | Ciphertext hex, biner, kunci turunan `K, K1, K2` (DES-X20), pre-whitening (DES-X20), trace `L`/`R` per putaran blok pertama |
 | Hasil dekripsi | Plaintext (atau hex mentah), plaintext hex, catatan padding, kunci turunan |
 | Kesalahan input | Ditampilkan inline di panel hasil halaman tool |
+
+Validasi kunci DES-16/DES-20 berbasis byte, bukan jumlah karakter: kunci kosong ditolak dengan pesan "Kunci tidak boleh kosong.", sedangkan panjang yang bukan tepat 8 byte UTF-8 ditolak dengan pesan "Kunci harus tepat 8 byte UTF-8 (saat ini N byte)." Simbol ASCII seperti `?!><` masing-masing 1 byte (misalnya `?!><abcd` valid), sedangkan karakter beraksen atau emoji dapat memakan 2–4 byte sehingga 8 byte tidak selalu sama dengan 8 karakter. Teks bantuan kolom: "Teks bebas tepat 8 byte UTF-8 (karakter apa saja, termasuk simbol); bit parity diabaikan."
 
 ---
 
@@ -527,7 +529,7 @@ streamlit run streamlit_app.py
 | `/v1` … `/v5` | Landing lima variasi (tanpa form input), vektor uji statis, dashboard | `results/experiments.json` lewat `ui/data.py` |
 | `/v1-tool` … `/v5-tool` | Tool enkripsi/dekripsi, hasil, dan trace | `ui/crypto.py` → `des_mod` (di proses Python) |
 
-Aturan input halaman tool dirangkum di bagian 6.3. Kesalahan validasi (kunci bukan hex 16 karakter, plaintext kosong, ciphertext bukan kelipatan 16 karakter hex, master key kosong, weak/semi-weak key ditolak) ditampilkan sebagai pesan inline di panel hasil halaman tool, bukan kode status HTTP.
+Aturan input halaman tool dirangkum di bagian 6.3. Kesalahan validasi (kunci DES-16/DES-20 kosong atau bukan tepat 8 byte UTF-8, plaintext kosong, ciphertext bukan kelipatan 16 karakter hex, master key kosong, weak/semi-weak key ditolak) ditampilkan sebagai pesan inline di panel hasil halaman tool, bukan kode status HTTP.
 
 ### 9.4 Vektor uji
 

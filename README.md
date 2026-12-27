@@ -139,8 +139,9 @@ Catatan penting:
   Bila berkas hasil tidak ada, rusak, atau tidak lengkap, dashboard menampilkan pesan kesalahan dan
   saran membangkitkan ulang berkas. Grafik SAC dirender sebagai SVG di `ui/dashboard.py`.
 - Halaman tool memilih varian **DES-16**, **DES-20**, atau **DES-X20**; isi plaintext (teks UTF-8,
-  padding PKCS#7 per blok 8 byte) dan kunci. DES-16/DES-20 memakai kolom kunci hex 16 karakter
-  (nilai awal `133457799BBCDFF1`); DES-X20 memakai kolom *Master key* (teks bebas, nilai awal
+  padding PKCS#7 per blok 8 byte) dan kunci. DES-16/DES-20 memakai kolom **Kunci (8 byte)**: teks
+  bebas tepat 8 byte UTF-8 (karakter apa saja, termasuk simbol; bit parity diabaikan), nilai awal
+  `kunci-16`; DES-X20 memakai kolom *Master key* (teks bebas, nilai awal
   `des-x20-demo`) yang diturunkan menjadi `K, K1, K2`. Tombol **Enkripsi** / **Dekripsi**
   menampilkan ciphertext, biner, kunci turunan, pre-whitening (untuk DES-X20), dan tabel proses per
   putaran (`L`/`R` hex, blok pertama).
@@ -177,7 +178,9 @@ menulis berkas.
 Logika tool ada di `ui/crypto.py` dan memanggil `des_mod` langsung:
 
 - Varian yang ditampilkan UI: `des16`, `des20`, `desx20`.
-- Kunci: DES-16 dan DES-20 memakai kunci hex 16 karakter; DES-X20 memakai *master key* teks tidak
+- Kunci: DES-16 dan DES-20 memakai teks bebas tepat 8 byte UTF-8 (karakter apa saja, termasuk
+  simbol; bit parity diabaikan, nilai awal `kunci-16`); kunci kosong atau panjang yang bukan tepat
+  8 byte ditolak dengan pesan di panel hasil. DES-X20 memakai *master key* teks tidak
   kosong yang diturunkan menjadi `K, K1, K2` lewat SHA-256.
 - Plaintext teks UTF-8: bila panjang byte bukan kelipatan 8, ditambah padding PKCS#7; bila sudah
   kelipatan 8, tidak ada padding tambahan.

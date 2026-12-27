@@ -149,7 +149,7 @@ def _hero_v4(data: dict[str, Any]) -> str:
       </div>
       <div class="story__prose">
         <ul class="ed-list">
-          <li><strong>DES-16</strong><span>16 putaran, kunci hex 16 karakter.</span></li>
+          <li><strong>DES-16</strong><span>16 putaran, kunci 8 byte teks bebas.</span></li>
           <li><strong>DES-20</strong><span>20 putaran; menolak kunci weak dan semi-weak.</span></li>
           <li><strong>DES-X20</strong><span>Kunci turunan K, K1, K2 lewat SHA-256, plus whitening.</span></li>
         </ul>
