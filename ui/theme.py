@@ -41,6 +41,28 @@ def _font_faces() -> str:
     return "\n".join(rules)
 
 
+_KEY_FEEDBACK_CSS = """
+/* Status kunci langsung di bawah input kunci (fragment live) */
+.st-key-field-key .field__status { display: grid; gap: 4px; margin-top: 6px; }
+.st-key-field-key .field__status-row { display: flex; flex-wrap: wrap; align-items: center; gap: 4px var(--space-xs); }
+.st-key-field-key .field__status-count {
+  color: var(--color-ink-2); font-family: var(--font-mono); font-size: var(--text-xs);
+  font-variant-numeric: tabular-nums; line-height: 1.4;
+}
+.st-key-field-key .field__status-chip {
+  display: inline-flex; align-items: center; gap: 4px; min-height: 22px; padding: 0 var(--space-xs);
+  border: var(--rule-hair) solid var(--color-line-strong); border-radius: var(--radius-pill);
+  background: var(--color-well); color: var(--color-ink-2);
+  font-size: var(--text-xs); font-weight: 500; line-height: 1.2; white-space: nowrap;
+}
+.st-key-field-key .field__status-chip--ok { background: var(--color-ok-soft); border-color: var(--color-ok-soft); color: var(--color-ok); }
+.st-key-field-key .field__status-chip--warn { background: var(--color-brand-soft); border-color: var(--color-brand-soft); color: var(--color-brand-strong); }
+.st-key-field-key .field__status-chip--bad { background: var(--color-bad-soft); border-color: var(--color-bad-soft); color: var(--color-bad); }
+.st-key-field-key .field__status-mark { font-size: var(--text-2xs); line-height: 1; }
+.st-key-field-key .field__status-note { color: var(--color-ink-2); font-size: var(--text-sm); line-height: 1.4; }
+"""
+
+
 @functools.lru_cache(maxsize=1)
 def css_bundle() -> str:
     """raycast.css → streamlit.css → variations.css, didahului @font-face base64."""
@@ -48,7 +70,19 @@ def css_bundle() -> str:
     ray = re.sub(r"@font-face\s*\{[^}]*\}", "", ray)
     shell = (UI_DIR / "streamlit.css").read_text(encoding="utf-8")
     variations = (UI_DIR / "variations.css").read_text(encoding="utf-8")
-    return "<style>\n" + _font_faces() + "\n" + ray + "\n" + shell + "\n" + variations + "\n</style>"
+    return (
+        "<style>\n"
+        + _font_faces()
+        + "\n"
+        + ray
+        + "\n"
+        + shell
+        + "\n"
+        + variations
+        + "\n"
+        + _KEY_FEEDBACK_CSS
+        + "\n</style>"
+    )
 
 
 def inject_css() -> None:

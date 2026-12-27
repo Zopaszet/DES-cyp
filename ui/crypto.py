@@ -16,7 +16,14 @@ from typing import Any
 
 from des_mod.core import DES
 from des_mod.tables import SHIFTS_20, STANDARD_SHIFTS_16
-from des_mod.variant import DESX, WeakKeyError, check_key, derive_keys_from_master
+from des_mod.variant import (
+    DESX,
+    WeakKeyError,
+    check_key,
+    derive_keys_from_master,
+    is_semi_weak_key,
+    is_weak_key,
+)
 
 WEAK_KEY_MESSAGE = (
     "Kunci K termasuk weak/semi-weak key DES; ditolak oleh varian modifikasi."
@@ -83,6 +90,126 @@ def _parse_text_key(value: str, label: str) -> bytes:
             f"{label} harus tepat 8 byte UTF-8 (saat ini {len(data)} byte).",
         )
     return data
+
+
+def _key_status(
+    *,
+    variant: str,
+    nbytes: int,
+    byte_limit: int | None,
+    status: str,
+    strength: str | None,
+    valid: bool,
+    tone: str,
+    label: str,
+    message: str,
+) -> dict[str, Any]:
+    count = f"{nbytes} / {byte_limit} byte" if byte_limit is not None else f"{nbytes} byte"
+    return {
+        "variant": variant,
+        "bytes": nbytes,
+        "byte_limit": byte_limit,
+        "count": count,
+        "status": status,
+        "strength": strength,
+        "valid": valid,
+        "tone": tone,
+        "label": label,
+        "message": message,
+    }
+
+
+def _text_key_feedback(variant: str, data: bytes) -> dict[str, Any]:
+    spec = VARIANTS[variant]
+    nbytes = len(data)
+    base: dict[str, Any] = {"variant": variant, "nbytes": nbytes, "byte_limit": 8}
+    if nbytes == 0:
+        return _key_status(
+            **base, status="empty", strength=None, valid=False, tone="muted",
+            label="Kosong", message="Kunci belum diisi; isi tepat 8 byte UTF-8.",
+        )
+    if nbytes < 8:
+        return _key_status(
+            **base, status="short", strength=None, valid=False, tone="warn",
+            label="Kurang",
+            message=f"Baru {nbytes} dari 8 byte; kunci harus tepat 8 byte UTF-8.",
+        )
+    if nbytes > 8:
+        return _key_status(
+            **base, status="long", strength=None, valid=False, tone="bad",
+            label="Lebih",
+            message=f"Kelebihan {nbytes - 8} byte; kunci harus tepat 8 byte UTF-8.",
+        )
+    if is_weak_key(data):
+        status, kind = "weak", "weak"
+    elif is_semi_weak_key(data):
+        status, kind = "semi-weak", "semi-weak"
+    else:
+        return _key_status(
+            **base, status="strong", strength="strong", valid=True, tone="ok",
+            label="Kuat",
+            message="Kuat: 8 byte UTF-8 dan bukan weak/semi-weak key DES.",
+        )
+    if variant == "des16":
+        return _key_status(
+            **base, status=status, strength=status, valid=True, tone="warn",
+            label=f"Lemah ({kind})",
+            message=f"{kind.capitalize()} key DES; DES-16 tetap menerima, tapi kuncinya lemah.",
+        )
+    return _key_status(
+        **base, status=status, strength=status, valid=False, tone="bad",
+        label=f"Lemah ({kind})",
+        message=f"{kind.capitalize()} key DES; akan ditolak oleh {spec['label']}.",
+    )
+
+
+def _desx_key_feedback(variant: str, master: str, nbytes: int) -> dict[str, Any]:
+    spec = VARIANTS[variant]
+    base: dict[str, Any] = {"variant": variant, "nbytes": nbytes, "byte_limit": None}
+    if master == "":
+        return _key_status(
+            **base, status="empty", strength=None, valid=False, tone="muted",
+            label="Kosong", message="Master key tidak boleh kosong.",
+        )
+    try:
+        k, _k1, _k2 = derive_keys_from_master(master)
+    except Exception:
+        return _key_status(
+            **base, status="empty", strength=None, valid=False, tone="bad",
+            label="Tidak valid", message="Master key tidak dapat diproses.",
+        )
+    if is_weak_key(k):
+        return _key_status(
+            **base, status="weak", strength="weak", valid=False, tone="bad",
+            label="Lemah (weak)",
+            message=f"K turunan termasuk weak key DES; akan ditolak oleh {spec['label']}.",
+        )
+    if is_semi_weak_key(k):
+        return _key_status(
+            **base, status="semi-weak", strength="semi-weak", valid=False, tone="bad",
+            label="Lemah (semi-weak)",
+            message=f"K turunan termasuk semi-weak key DES; akan ditolak oleh {spec['label']}.",
+        )
+    return _key_status(
+        **base, status="strong", strength="strong", valid=True, tone="ok",
+        label="Kuat", message="Kuat: K turunan bukan weak/semi-weak key DES.",
+    )
+
+
+def key_feedback(variant: str, key_input: Any) -> dict[str, Any]:
+    """Ringkasan langsung keadaan kunci untuk ditampilkan di bawah input kunci.
+
+    Mengikuti aturan yang sama dengan ``_parse_text_key``, ``_resolve_keys``,
+    dan ``_build_cipher``: ``valid`` hanya True bila Enkripsi/Dekripsi dengan
+    kunci tersebut akan lolos validasi kunci, dan status ``strong`` tidak pernah
+    diberikan pada kunci yang ditolak varian.
+    """
+    spec = VARIANTS.get(variant, VARIANTS["des16"])
+    text = key_input if isinstance(key_input, str) else ""
+    data = text.encode("utf-8")
+    if spec["is_desx"]:
+        return _desx_key_feedback(variant if variant in VARIANTS else "des16", text, len(data))
+    return _text_key_feedback(variant if variant in VARIANTS else "des16", data)
 
 
 def _resolve_keys(

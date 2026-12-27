@@ -17,7 +17,7 @@ from des_mod.variant import (
     derive_keys_from_master,
 )
 from ui import crypto, data
-from ui.crypto import WEAK_KEY_MESSAGE, decrypt_text, encrypt_text
+from ui.crypto import WEAK_KEY_MESSAGE, decrypt_text, encrypt_text, key_feedback
 
 
 # --------------------------------------------------------------------------
@@ -256,6 +256,172 @@ def test_desx_rejects_weak_derived_key(monkeypatch):
 
     with pytest.raises(WeakKeyError):
         DESX(weak, b"\x11" * 8, b"\x22" * 8)
+
+
+# --------------------------------------------------------------------------
+# key_feedback: status kunci langsung di bawah input
+# --------------------------------------------------------------------------
+
+
+def test_key_feedback_des16_length_and_strength():
+    empty = key_feedback("des16", "")
+    assert empty["bytes"] == 0
+    assert empty["byte_limit"] == 8
+    assert empty["count"] == "0 / 8 byte"
+    assert empty["status"] == "empty"
+    assert empty["valid"] is False
+    assert empty["strength"] is None
+    assert empty["label"] == "Kosong"
+
+    short = key_feedback("des16", "1234")
+    assert short["bytes"] == 4
+    assert short["byte_limit"] == 8
+    assert short["count"] == "4 / 8 byte"
+    assert short["status"] == "short"
+    assert short["label"] == "Kurang"
+    assert short["valid"] is False
+    assert short["strength"] is None
+
+    strong = key_feedback("des16", "kunci-16")
+    assert strong["bytes"] == 8
+    assert strong["count"] == "8 / 8 byte"
+    assert strong["status"] == "strong"
+    assert strong["strength"] == "strong"
+    assert strong["label"] == "Kuat"
+    assert strong["valid"] is True
+
+    for key in ["?!><abcd", "éééé"]:
+        fb = key_feedback("des16", key)
+        assert fb["bytes"] == 8, key
+        assert fb["status"] == "strong", key
+        assert fb["strength"] == "strong", key
+        assert fb["valid"] is True, key
+
+    overlong = key_feedback("des16", "133457799BBCDFF1")
+    assert overlong["bytes"] == 16
+    assert overlong["count"] == "16 / 8 byte"
+    assert overlong["status"] == "long"
+    assert overlong["label"] == "Lebih"
+    assert overlong["valid"] is False
+    assert "8 byte UTF-8" in overlong["message"]
+
+
+def test_key_feedback_des20_normal_key():
+    fb = key_feedback("des20", "kunci-16")
+    assert fb["bytes"] == 8
+    assert fb["byte_limit"] == 8
+    assert fb["count"] == "8 / 8 byte"
+    assert fb["status"] == "strong"
+    assert fb["valid"] is True
+
+
+def test_key_feedback_weak_and_semi_weak_des16_vs_des20():
+    weak = "\x01" * 8  # 0101010101010101 weak key DES
+    fb16 = key_feedback("des16", weak)
+    assert fb16["bytes"] == 8
+    assert fb16["status"] == "weak"
+    assert fb16["strength"] == "weak"
+    assert fb16["label"] == "Lemah (weak)"
+    # DES-16 klasik menerima weak key, tetapi tetap dilabeli lemah.
+    assert fb16["valid"] is True
+    assert "DES-16" in fb16["message"]
+
+    fb20 = key_feedback("des20", weak)
+    assert fb20["status"] == "weak"
+    assert fb20["strength"] == "weak"
+    assert fb20["label"] == "Lemah (weak)"
+    assert fb20["valid"] is False
+    assert "ditolak" in fb20["message"]
+    assert "DES-20" in fb20["message"]
+
+    # 01 1f 01 1f 01 0e 01 0e = semi-weak key DES dan valid sebagai UTF-8 8 byte.
+    semi_weak = bytes.fromhex("011f011f010e010e").decode("utf-8")
+    for variant, expected_valid in (("des16", True), ("des20", False)):
+        fb = key_feedback(variant, semi_weak)
+        assert fb["bytes"] == 8
+        assert fb["status"] == "semi-weak"
+        assert fb["strength"] == "semi-weak"
+        assert fb["label"] == "Lemah (semi-weak)"
+        assert fb["valid"] is expected_valid, variant
+        if variant == "des20":
+            assert "ditolak" in fb["message"]
+        else:
+            assert "DES-16" in fb["message"]
+
+
+def test_key_feedback_desx20_free_master_key():
+    empty = key_feedback("desx20", "")
+    assert empty["bytes"] == 0
+    assert empty["byte_limit"] is None
+    assert empty["count"] == "0 byte"
+    assert empty["status"] == "empty"
+    assert empty["valid"] is False
+    assert "Master key tidak boleh kosong" in empty["message"]
+
+    default = key_feedback("desx20", "des-x20-demo")
+    assert default["bytes"] == len("des-x20-demo".encode("utf-8")) == 12
+    assert default["byte_limit"] is None
+    assert default["count"] == "12 byte"
+    assert default["status"] == "strong"
+    assert default["strength"] == "strong"
+    assert default["valid"] is True
+    assert "K turunan" in default["message"]
+
+    for master in ["rahasia", "teks bebas apa saja", "éééé"]:
+        fb = key_feedback("desx20", master)
+        assert fb["bytes"] == len(master.encode("utf-8")), master
+        assert fb["byte_limit"] is None, master
+        assert fb["count"] == f"{len(master.encode('utf-8'))} byte", master
+        assert fb["status"] == "strong", master
+        assert fb["valid"] is True, master
+
+
+def test_key_feedback_desx20_weak_derived_key(monkeypatch):
+    weak = b"\x01" * 8
+    monkeypatch.setattr(
+        crypto,
+        "derive_keys_from_master",
+        lambda master: (weak, b"\x11" * 8, b"\x22" * 8),
+    )
+    fb = key_feedback("desx20", "apa-saja")
+    assert fb["status"] == "weak"
+    assert fb["strength"] == "weak"
+    assert fb["valid"] is False
+    assert "ditolak" in fb["message"]
+
+
+def test_key_feedback_none_and_non_string_inputs():
+    for variant in ("des16", "des20", "desx20"):
+        for value in (None, 123, b"kunci-16", ["kunci-16"]):
+            fb = key_feedback(variant, value)
+            assert fb["bytes"] == 0, (variant, value)
+            assert fb["status"] == "empty", (variant, value)
+            assert fb["valid"] is False, (variant, value)
+            assert fb["strength"] is None, (variant, value)
+
+
+@pytest.mark.parametrize(
+    "variant,key_input",
+    [
+        ("des16", ""),
+        ("des16", "1234"),
+        ("des16", "kunci-16"),
+        ("des16", "133457799BBCDFF1"),
+        ("des16", "\x01" * 8),
+        ("des16", bytes.fromhex("011f011f010e010e").decode("utf-8")),
+        ("des20", ""),
+        ("des20", "kunci-16"),
+        ("des20", "\x01" * 8),
+        ("des20", bytes.fromhex("011f011f010e010e").decode("utf-8")),
+        ("desx20", ""),
+        ("desx20", "des-x20-demo"),
+        ("desx20", "rahasia"),
+    ],
+)
+def test_key_feedback_valid_matches_submit(variant, key_input):
+    fb = key_feedback(variant, key_input)
+    res = encrypt_text(variant, "COMPUTER", key_input)
+    assert fb["valid"] is res["ok"], (variant, key_input, fb, res)
 
 
 # --------------------------------------------------------------------------

@@ -142,9 +142,11 @@ Catatan penting:
   padding PKCS#7 per blok 8 byte) dan kunci. DES-16/DES-20 memakai kolom **Kunci (8 byte)**: teks
   bebas tepat 8 byte UTF-8 (karakter apa saja, termasuk simbol; bit parity diabaikan), nilai awal
   `kunci-16`; DES-X20 memakai kolom *Master key* (teks bebas, nilai awal
-  `des-x20-demo`) yang diturunkan menjadi `K, K1, K2`. Tombol **Enkripsi** / **Dekripsi**
-  menampilkan ciphertext, biner, kunci turunan, pre-whitening (untuk DES-X20), dan tabel proses per
-  putaran (`L`/`R` hex, blok pertama).
+  `des-x20-demo`) yang diturunkan menjadi `K, K1, K2`. Di bawah kolom kunci ada umpan balik
+  langsung yang diperbarui saat mengetik: penghitung byte, label status (`Kosong`, `Kurang`,
+  `Lebih`, `Kuat`, `Lemah (weak)`, `Lemah (semi-weak)`), dan pesan validasi. Tombol **Enkripsi** /
+  **Dekripsi** menampilkan ciphertext, biner, kunci turunan, pre-whitening (untuk DES-X20), dan
+  tabel proses per putaran (`L`/`R` hex, blok pertama).
 - Enkripsi/dekripsi memanggil `des_mod` langsung di proses Python (`ui/crypto.py`); tidak ada server
   atau HTTP API internal.
 
@@ -157,9 +159,9 @@ pytest -q
 Seluruh test lulus. Cakupannya: tabel dan permutasi, vektor regresi slide, round-trip 16/20/24
 putaran, keunikan offset kumulatif dan round key, varian DES-X20+ (whitening, round constants,
 penolakan weak/semi-weak key, derivasi kunci), metrik eksperimen, serta antarmuka Streamlit
-(`tests/test_ui_crypto.py` menguji penolakan weak key; `tests/test_ui.py` memakai
-`streamlit.testing.v1.AppTest`: landing tanpa form input, widget halaman tool, round-trip
-enkripsi/dekripsi, dan pesan penolakan weak key).
+(`tests/test_ui_crypto.py` menguji penolakan weak key dan `key_feedback`; `tests/test_ui.py` memakai
+`streamlit.testing.v1.AppTest`: landing tanpa form input, widget halaman tool, umpan balik live
+kunci, round-trip enkripsi/dekripsi, dan pesan penolakan weak key).
 
 ## Membangkitkan ulang hasil eksperimen
 
@@ -189,6 +191,18 @@ Logika tool ada di `ui/crypto.py` dan memanggil `des_mod` langsung:
   mentah hasil dekripsi; bila tidak dapat didekode UTF-8, hex mentah yang ditampilkan.
 - Varian modifikasi (`des20`, `desx20`) menolak weak/semi-weak key pada `K` dan menampilkan pesan
   penolakan di panel hasil; `des16` klasik menerima semua kunci.
+- Validasi kunci berlangsung langsung (live) di bawah kolom kunci dan diperbarui saat mengetik:
+  `ui/crypto.py::key_feedback` menghitung keadaan kunci, lalu `ui/tool.py::_render_key_field`
+  (`@st.fragment` dengan `st.text_input(..., live=True)` bawaan Streamlit 1.69; tanpa JS atau
+  komponen kustom) menampilkannya dengan `role="status" aria-live="polite"`. Penghitung byte:
+  `X / 8 byte` untuk DES-16/DES-20 dan `X byte` untuk master key DES-X20; label status `Kosong`,
+  `Kurang`, `Lebih`, `Kuat`, `Lemah (weak)`, `Lemah (semi-weak)`. Pemeriksaan kekuatan memakai
+  `is_weak_key`/`is_semi_weak_key`; DES-16 menerima weak/semi-weak tetapi melabelinya `Lemah`,
+  sedangkan DES-20/DES-X20 menyatakan kunci akan ditolak (DES-X20 memeriksa `K` turunan).
+- State `valid` pada `key_feedback` mencerminkan validasi submit (`_parse_text_key`, `_resolve_keys`,
+  `_build_cipher`). Kunci yang sengaja dikosongkan tetap kosong pada rerun penuh (mis. klik Enkripsi
+  menampilkan "Kunci tidak boleh kosong."), sedangkan mengganti varian mengembalikan kunci ke default
+  varian (`kunci-16`/`des-x20-demo`).
 - Hasil enkripsi memuat ciphertext hex, biner, kunci turunan (DES-X20), pre-whitening (DES-X20),
   dan trace state `L`/`R` tiap putaran blok pertama. Hasil dekripsi memuat plaintext, plaintext hex,
   catatan padding, dan kunci turunan.

@@ -7,7 +7,7 @@ from typing import Any, Callable
 import streamlit as st
 
 from . import theme
-from .crypto import VARIANTS, chunk_bits, decrypt_text, encrypt_text
+from .crypto import VARIANTS, chunk_bits, decrypt_text, encrypt_text, key_feedback
 from .dashboard import esc, up
 
 TOOL_META: dict[int, dict[str, Any]] = {
@@ -230,6 +230,50 @@ def _render_output(page_no: int) -> None:
     )
 
 
+_STATUS_MARK = {"ok": "✓", "warn": "!", "bad": "×", "muted": "·"}
+
+
+def _key_feedback_html(fb: dict[str, Any]) -> str:
+    tone = fb.get("tone", "muted")
+    mark = _STATUS_MARK.get(tone, "·")
+    return (
+        '<div class="field__status" role="status" aria-live="polite" aria-atomic="true">'
+        '<div class="field__status-row">'
+        f'<span class="field__status-count">{esc(fb.get("count"))}</span>'
+        f'<span class="field__status-chip field__status-chip--{esc(tone)}">'
+        f'<span class="field__status-mark" aria-hidden="true">{mark}</span>'
+        f'{esc(fb.get("label"))}</span>'
+        "</div>"
+        f'<p class="field__status-note">{esc(fb.get("message"))}</p>'
+        "</div>"
+    )
+
+
+@st.fragment
+def _render_key_field(page_no: int, variant: str) -> None:
+    spec = VARIANTS.get(variant, VARIANTS["des16"])
+    st.markdown(
+        _wrap(f'<p class="st-field-label">{esc(spec["keyLabel"])}</p>'),
+        unsafe_allow_html=True,
+    )
+    value = st.text_input(
+        spec["keyLabel"],
+        key=_k("keyval", page_no),
+        label_visibility="collapsed",
+        live=True,
+    )
+    if not isinstance(value, str):
+        value = st.session_state.get(_k("keyval", page_no), "")
+    st.markdown(
+        _wrap(_key_feedback_html(key_feedback(variant, value))),
+        unsafe_allow_html=True,
+    )
+    st.markdown(
+        _wrap(f'<p class="field__help">{esc(spec["keyHelp"])}</p>'),
+        unsafe_allow_html=True,
+    )
+
+
 def _render_controls(page_no: int) -> None:
     st.markdown(_wrap('<p class="st-legend">Varian</p>'), unsafe_allow_html=True)
     st.radio(
@@ -246,7 +290,8 @@ def _render_controls(page_no: int) -> None:
     if variant not in VARIANTS:
         variant = "des16"
     spec = VARIANTS[variant]
-    if not st.session_state.get(_k("keyval", page_no)):
+    # Hanya isi default bila kunci belum ada; string kosong "" adalah pilihan pengguna.
+    if st.session_state.get(_k("keyval", page_no)) is None:
         st.session_state[_k("keyval", page_no)] = spec["keyDefault"]
     st.markdown(_wrap(f'<p class="tool__desc">{esc(spec["desc"])}</p>'), unsafe_allow_html=True)
 
@@ -261,9 +306,7 @@ def _render_controls(page_no: int) -> None:
         )
 
     with st.container(key="field-key"):
-        st.markdown(_wrap(f'<p class="st-field-label">{esc(spec["keyLabel"])}</p>'), unsafe_allow_html=True)
-        st.text_input(spec["keyLabel"], key=_k("keyval", page_no), label_visibility="collapsed")
-        st.markdown(_wrap(f'<p class="field__help">{esc(spec["keyHelp"])}</p>'), unsafe_allow_html=True)
+        _render_key_field(page_no, variant)
 
     with st.container(key="field-ciphertext"):
         st.markdown(_wrap('<p class="st-field-label">Ciphertext (hex)</p>'), unsafe_allow_html=True)

@@ -422,7 +422,7 @@ Aturan route dan pemisahan halaman:
 
 - `/` menyajikan landing **V1 Launcher** (default; sama dengan `/v1`), didaftarkan lewat `st.navigation` + `st.Page` di `streamlit_app.py`.
 - Landing (`/v1`–`/v5`) **tidak memuat formulir input**. Isinya adalah vektor uji DES klasik yang statis (`COMPUTER`, kunci `133457799BBCDFF1`, ciphertext `56F1D5C852AF813F`, dibaca dari `results/experiments.json`), tautan ke halaman tool, dan dashboard hasil eksperimen.
-- Formulir input ada di halaman tool terpisah (`/v1-tool`–`/v5-tool`): pilihan varian **DES-16 / DES-20 / DES-X20**, input plaintext (nilai awal `COMPUTER`), **Kunci (8 byte)** teks bebas tepat 8 byte UTF-8 (nilai awal `kunci-16`) atau *Master key* (DES-X20, nilai awal `des-x20-demo`), input ciphertext, tombol **Enkripsi** dan **Dekripsi**, serta area hasil berisi ciphertext + biner (atau plaintext + hex), kunci turunan `K, K1, K2`, pre-whitening untuk DES-X20, dan tabel proses per putaran (`L`/`R` hex, blok pertama) dalam expander.
+- Formulir input ada di halaman tool terpisah (`/v1-tool`–`/v5-tool`): pilihan varian **DES-16 / DES-20 / DES-X20**, input plaintext (nilai awal `COMPUTER`), **Kunci (8 byte)** teks bebas tepat 8 byte UTF-8 (nilai awal `kunci-16`) atau *Master key* (DES-X20, nilai awal `des-x20-demo`), input ciphertext, tombol **Enkripsi** dan **Dekripsi**, serta area hasil berisi ciphertext + biner (atau plaintext + hex), kunci turunan `K, K1, K2`, pre-whitening untuk DES-X20, dan tabel proses per putaran (`L`/`R` hex, blok pertama) dalam expander. Di bawah kolom kunci ada umpan balik live yang diperbarui saat mengetik: penghitung byte, label status, dan pesan validasi (rincian di bagian 6.3).
 
 Dashboard pada semua variasi memuat uji regresi DES-16 dan sifat komplementasi, grafik SAC SVG + tabel per putaran, sensitivitas kunci, waktu komputasi, kunci lemah, ruang kunci, serta metode dan batasan. Semua angka dashboard dibaca dari `results/experiments.json` lewat `ui/data.py` (berkas divalidasi kunci wajibnya); tidak ada angka cadangan/karangan di kode UI. Grafik SAC dirender sebagai SVG di `ui/dashboard.py`. Bila `results/experiments.json` tidak ada, rusak, atau tidak lengkap, dashboard menampilkan pesan kesalahan yang menyarankan menjalankan `python scripts/run_experiments.py`.
 
@@ -439,11 +439,16 @@ Enkripsi/dekripsi halaman tool dijalankan oleh `ui/crypto.py` yang memanggil `de
 | Ciphertext | Wajib kelipatan 16 karakter hex (8 byte) |
 | Dekripsi | Padding PKCS#7 dilepas bila valid; bila tidak, byte mentah dicoba dibaca sebagai UTF-8. `plaintext_hex` selalu berisi byte mentah; bila bukan UTF-8 valid, hex mentah yang ditampilkan |
 | Weak/semi-weak key | `des20` dan `desx20` menolak `K` yang weak/semi-weak dan menampilkan pesan penolakan; `des16` menerima semua kunci |
+| Validasi live kunci | Di bawah kolom kunci, `ui/crypto.py::key_feedback` menghitung keadaan kunci saat mengetik; `ui/tool.py::_render_key_field` merendernya sebagai `@st.fragment` dengan `st.text_input(..., live=True)` (Streamlit 1.69, tanpa JS/komponen kustom). Penghitung byte `X / 8 byte` (DES-16/DES-20) atau `X byte` (master key DES-X20); label `Kosong`, `Kurang`, `Lebih`, `Kuat`, `Lemah (weak)`, `Lemah (semi-weak)`; memeriksa weak/semi-weak key DES, DES-X20 memeriksa `K` turunan; state `valid` mengikuti validasi submit |
 | Hasil enkripsi | Ciphertext hex, biner, kunci turunan `K, K1, K2` (DES-X20), pre-whitening (DES-X20), trace `L`/`R` per putaran blok pertama |
 | Hasil dekripsi | Plaintext (atau hex mentah), plaintext hex, catatan padding, kunci turunan |
 | Kesalahan input | Ditampilkan inline di panel hasil halaman tool |
 
 Validasi kunci DES-16/DES-20 berbasis byte, bukan jumlah karakter: kunci kosong ditolak dengan pesan "Kunci tidak boleh kosong.", sedangkan panjang yang bukan tepat 8 byte UTF-8 ditolak dengan pesan "Kunci harus tepat 8 byte UTF-8 (saat ini N byte)." Simbol ASCII seperti `?!><` masing-masing 1 byte (misalnya `?!><abcd` valid), sedangkan karakter beraksen atau emoji dapat memakan 2–4 byte sehingga 8 byte tidak selalu sama dengan 8 karakter. Teks bantuan kolom: "Teks bebas tepat 8 byte UTF-8 (karakter apa saja, termasuk simbol); bit parity diabaikan."
+
+Umpan balik live di bawah kolom kunci memakai label `Kosong`, `Kurang`, `Lebih`, `Kuat`, `Lemah (weak)`, dan `Lemah (semi-weak)` (serta `Tidak valid` bila master key DES-X20 gagal diderivasi), dengan tone `ok`/`warn`/`bad`/`muted` dan simbol sesuai tone (`✓` ok, `!` warn, `×` bad, `·` muted) yang selalu disertai teks; markup memakai `role="status" aria-live="polite"` dan kelas `.st-key-field-key .field__status*` di `ui/theme.py`. Untuk DES-16/DES-20 penghitung byte berbentuk `X / 8 byte` dengan pesan seperti "Kunci belum diisi; isi tepat 8 byte UTF-8.", "Baru {n} dari 8 byte; kunci harus tepat 8 byte UTF-8.", "Kelebihan {n-8} byte; kunci harus tepat 8 byte UTF-8.", dan "Kuat: 8 byte UTF-8 dan bukan weak/semi-weak key DES."; kunci weak/semi-weak DES-16 dilabeli `Lemah` dengan pesan "Weak key DES; DES-16 tetap menerima, tapi kuncinya lemah." (atau semi-weak) karena DES-16 tetap menerima, sedangkan DES-20 menampilkan "Weak key DES; akan ditolak oleh DES-20." (atau semi-weak). DES-X20 memakai penghitung `X byte` (master key bebas panjang) dan memeriksa `K` hasil derivasi SHA-256: "Master key tidak boleh kosong.", "Kuat: K turunan bukan weak/semi-weak key DES.", "K turunan termasuk weak key DES; akan ditolak oleh DES-X20." / "... semi-weak ...", serta pesan defensif "Master key tidak dapat diproses." bila derivasi gagal.
+
+`key_feedback` memakai aturan validasi yang sama dengan submit (`_parse_text_key`, `_resolve_keys`, `_build_cipher`), sehingga state `valid`-nya cocok dengan hasil tombol Enkripsi/Dekripsi. Kunci yang sengaja dikosongkan tetap kosong pada rerun penuh (misalnya menekan Enkripsi menampilkan "Kunci tidak boleh kosong." alih-alih kembali ke default), sedangkan berpindah varian mengembalikan kunci ke default varian (`kunci-16` atau `des-x20-demo`). Implementasi live memakai fragmen Streamlit (`@st.fragment`) dengan `st.text_input(..., live=True)` bawaan Streamlit 1.69; tidak ada JavaScript atau komponen kustom.
 
 ---
 
@@ -489,10 +494,10 @@ Validasi kunci DES-16/DES-20 berbasis byte, bukan jumlah karakter: kunci kosong 
 | `streamlit_app.py` | Entry Streamlit: `st.set_page_config`, injeksi CSS tema, dan `st.navigation` 11 halaman (`/`, `/v1`–`/v5`, `/v1-tool`–`/v5-tool`) |
 | `ui/theme.py` | Bundel CSS (font Inter + Geist Mono sebagai data URI base64), topbar + switcher V1–V5, footer |
 | `ui/data.py` | Loader/validator `results/experiments.json` (kunci wajib) dan formatter angka gaya Indonesia |
-| `ui/crypto.py` | Enkripsi/dekripsi yang memanggil `des_mod` langsung, aturan padding PKCS#7, pesan penolakan weak key |
+| `ui/crypto.py` | Enkripsi/dekripsi yang memanggil `des_mod` langsung, aturan padding PKCS#7, pesan penolakan weak key, umpan balik live kunci (`key_feedback`) |
 | `ui/dashboard.py` | Panel dashboard eksperimen, grafik SAC SVG, dan tabel |
 | `ui/landing.py` | Lima landing page bergaya Raycast (V1 Launcher, V2 Split Workbench, V3 Data-first, V4 Editorial, V5 Spotlight) tanpa form input |
-| `ui/tool.py` | Widget halaman tool enkripsi/dekripsi, hasil, dan trace per putaran |
+| `ui/tool.py` | Widget halaman tool enkripsi/dekripsi (termasuk field kunci live `@st.fragment`), hasil, dan trace per putaran |
 | `ui/raycast.css`, `ui/variations.css`, `ui/streamlit.css` | Design system Raycast, penyesuaian per variasi, dan override DOM/widget Streamlit |
 | `.streamlit/config.toml` | Tema gelap Raycast untuk Streamlit |
 | `assets/favicon.svg`, `assets/fonts/` | Favicon dan font `inter-latin.woff2`, `geist-mono-latin.woff2` |
@@ -500,8 +505,8 @@ Validasi kunci DES-16/DES-20 berbasis byte, bukan jumlah karakter: kunci kosong 
 | `tests/test_des.py` | Regresi slide, state `L0/R0`, vektor standar, round-trip 16/20/24, keunikan offset, tidak ada round key duplikat, input invalid |
 | `tests/test_variant.py` | Daftar weak/semi-weak, sifat involusi/pasangan, derivasi master, formula whitening & mixing, round constants, komplementasi terputus, penolakan kunci, PKCS#7 |
 | `tests/test_metrics.py` | Metrik Hamming/flip bit, regresi, round-trip, komplementasi, weak key, SAC, sensitivitas, ruang kunci, timing |
-| `tests/test_ui_crypto.py` | Test logika `ui.crypto` dan `ui.data`: vektor regresi DES-16, padding PKCS#7, round-trip DES-16/20/X20, derivasi kunci & pre-whitening DES-X20, trace, penolakan weak/semi-weak key, input tidak valid, dekripsi teks 8-byte non-padded, validasi `results/experiments.json` |
-| `tests/test_ui.py` | Test antarmuka Streamlit via `streamlit.testing.v1.AppTest`: landing tanpa form input/widget, halaman tool memiliki widget (3 input teks, radio varian, tombol Enkripsi/Dekripsi), round-trip DES-16 dan DES-X20 (master key `des-x20-demo`), serta pesan penolakan weak key |
+| `tests/test_ui_crypto.py` | Test logika `ui.crypto` dan `ui.data`: vektor regresi DES-16, padding PKCS#7, round-trip DES-16/20/X20, derivasi kunci & pre-whitening DES-X20, trace, penolakan weak/semi-weak key, `key_feedback` (validasi live), input tidak valid, dekripsi teks 8-byte non-padded, validasi `results/experiments.json` |
+| `tests/test_ui.py` | Test antarmuka Streamlit via `streamlit.testing.v1.AppTest`: landing tanpa form input/widget, halaman tool memiliki widget (3 input teks, radio varian, tombol Enkripsi/Dekripsi), umpan balik live kunci, round-trip DES-16 dan DES-X20 (master key `des-x20-demo`), serta pesan penolakan weak key |
 | `environment.yml`, `requirements.txt` | Definisi lingkungan (`des-mods`: python 3.11, numpy, pytest, streamlit 1.69.0 via pip) dan pin pip (streamlit 1.69.0, numpy 2.4.6, pytest 9.2.0) |
 
 ### 9.2 Perintah reproduksi
@@ -529,7 +534,7 @@ streamlit run streamlit_app.py
 | `/v1` … `/v5` | Landing lima variasi (tanpa form input), vektor uji statis, dashboard | `results/experiments.json` lewat `ui/data.py` |
 | `/v1-tool` … `/v5-tool` | Tool enkripsi/dekripsi, hasil, dan trace | `ui/crypto.py` → `des_mod` (di proses Python) |
 
-Aturan input halaman tool dirangkum di bagian 6.3. Kesalahan validasi (kunci DES-16/DES-20 kosong atau bukan tepat 8 byte UTF-8, plaintext kosong, ciphertext bukan kelipatan 16 karakter hex, master key kosong, weak/semi-weak key ditolak) ditampilkan sebagai pesan inline di panel hasil halaman tool, bukan kode status HTTP.
+Aturan input halaman tool dirangkum di bagian 6.3. Kesalahan validasi (kunci DES-16/DES-20 kosong atau bukan tepat 8 byte UTF-8, plaintext kosong, ciphertext bukan kelipatan 16 karakter hex, master key kosong, weak/semi-weak key ditolak) ditampilkan sebagai pesan inline di panel hasil halaman tool, bukan kode status HTTP; umpan balik live di bawah kolom kunci sudah menunjukkan penghitung byte, label status, dan peringatan sebelum tombol ditekan.
 
 ### 9.4 Vektor uji
 
